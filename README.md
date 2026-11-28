@@ -11,7 +11,7 @@
 в готовый к проверке запускается [Calendar PR review](.github/workflows/pr-review.yml).
 Для веток этого репозитория допускаются PR владельца, участника организации,
 соавтора и приложения OpenCode. Для подключения задайте секрет Actions
-`OPENCODE_API_KEY`. Workflow использует модель `opencode/mimo-v2.6-flash-free`
+`OPENCODE_API_KEY`. Workflow использует модель `opencode/deepseek-v4.1-flash-free`
 и проверяет контрольную сумму CLI.
 
 Заполните раздел источников в шаблоне PR. Укажите ссылки на Issues этого
