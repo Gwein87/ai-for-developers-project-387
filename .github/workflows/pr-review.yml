@@ -58,7 +58,7 @@ jobs:
         working-directory: ${{ runner.temp }}
         env:
           OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
-          OPENCODE_CONFIG_CONTENT: '{"permission":{"*":"deny"},"share":"disabled"}'
+          OPENCODE_CONFIG_CONTENT: '{"model":"opencode/deepseek-v4.1-flash-free","small_model":"opencode/deepseek-v4.1-flash-free","enabled_providers":["opencode"],"provider":{"opencode":{"whitelist":["deepseek-v4.1-flash-free"]}},"permission":{"*":"deny"},"share":"disabled"}'
         run: |
           test -n "$OPENCODE_API_KEY"
           mkdir -m 700 review-session
@@ -76,7 +76,7 @@ jobs:
         working-directory: ${{ runner.temp }}/review-session
         run: |
           curl -fsS --max-time 45 -H 'Content-Type: application/json' \
-            -H "x-opencode-directory: $PWD" -d '{}' http://127.0.0.1:4096/session -o session.json
+            -H "x-opencode-directory: $PWD" -d '{"title":"Calendar pull request review"}' http://127.0.0.1:4096/session -o session.json
           session=$(jq -er '.id | select(test("^ses_[A-Za-z0-9]+$"))' session.json)
           echo "id=$session" >> "$GITHUB_OUTPUT"
           echo "Created OpenCode session $session"
