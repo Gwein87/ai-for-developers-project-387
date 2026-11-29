@@ -56,5 +56,5 @@ test('rejects a manual rerun before the API reflects the new attempt', t => {
 test('rejects when Actions history omits the current run', t => {
   const result = checkBudget(t, runs.filter(run => run.id !== 2), 1)
   assert.equal(result.status, 1)
-  assert.match(result.stderr, /Cannot verify the review attempt budget/)
+  assert.match(result.stderr, /Current run is missing from matching Actions history for PR #17/)
 })

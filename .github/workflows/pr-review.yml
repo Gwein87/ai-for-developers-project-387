@@ -34,13 +34,24 @@ jobs:
       HEAD_SHA: ${{ github.event.pull_request.head.sha }}
     steps:
       - name: Check review attempt budget
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           HEAD_BRANCH: ${{ github.event.pull_request.head.ref }}
         run: |
-          gh api --method GET --paginate --slurp \
-            "repos/$GITHUB_REPOSITORY/actions/workflows/pr-review.yml/runs" \
-            -f event=pull_request -f branch="$HEAD_BRANCH" -F per_page=100 > review-runs.json
+          for delay in 2 4 8 16 0; do
+            gh api --method GET --paginate --slurp \
+              "repos/$GITHUB_REPOSITORY/actions/workflows/pr-review.yml/runs" \
+              -f event=pull_request -f branch="$HEAD_BRANCH" -F per_page=100 > review-runs.json
+            if jq -e --arg id "$GITHUB_RUN_ID" \
+              'any(.[].workflow_runs[]; (.id | tostring) == $id)' review-runs.json > /dev/null; then
+              break
+            fi
+            if (( delay > 0 )); then
+              echo "Run $GITHUB_RUN_ID is missing from Actions history. Retrying in $delay seconds."
+              sleep "$delay"
+            fi
+          done
           node -e '
             const { readFileSync } = require("node:fs")
             const { PR_NUMBER, HEAD_SHA, GITHUB_RUN_ID, GITHUB_RUN_ATTEMPT,
@@ -51,7 +62,11 @@ jobs:
             const runs = pages.flatMap(page => page.workflow_runs)
             const matching = runs.filter(run => run.display_title === "Calendar review for PR #" + PR_NUMBER)
             const current = matching.find(run => String(run.id) === GITHUB_RUN_ID)
-            if (!current || !Number.isSafeInteger(attempt) || attempt < 1 ||
+            if (!current) {
+              console.error("::error::Current run is missing from matching Actions history for PR #" + PR_NUMBER)
+              process.exit(1)
+            }
+            if (!Number.isSafeInteger(attempt) || attempt < 1 ||
                 pages.some(page => page.total_count > runs.length) ||
                 matching.some(run => !Number.isSafeInteger(run.run_attempt) || run.run_attempt < 1)) {
               console.error("::error::Cannot verify the review attempt budget")
