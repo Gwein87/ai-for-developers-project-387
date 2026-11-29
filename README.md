@@ -53,9 +53,12 @@ calendar-lighthouse-report**. В `manifest.json` поле `isRepresentativeRun`
 Вывод агента виден в сводке Actions. Для анализа используется
 `OPENCODE_API_KEY`, для публикации задач — токен задания с правом `issues: write`.
 
-Параметры `largest-contentful-paint` и `total-blocking-time` подставляют учебные
-JSON-отчёты с заранее заданными значениями LCP и TBT. Задачи по ним отмечаются
-как учебные.
+Для учебного запуска выберите `report=largest-contentful-paint` или
+`report=total-blocking-time`. Воркфлоу передаёт OpenCode заранее подготовленный
+JSON из репозитория и сохраняет его в артефакте как `lighthouse/training.report.json`.
+Созданные по этим отчётам задачи отмечаются как учебные.
+[Отчёт LCP](tests/HexletCalendar.Workflow.Tests/Fixtures/Lighthouse/largest-contentful-paint.report.json) ·
+[Отчёт TBT](tests/HexletCalendar.Workflow.Tests/Fixtures/Lighthouse/total-blocking-time.report.json).
 
 ### Результаты ручных запусков 29 ноября 2026 года
 

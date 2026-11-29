@@ -1,6 +1,9 @@
 import importlib.util
 import json
+import os
 from pathlib import Path
+import sys
+from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
@@ -11,11 +14,27 @@ audit = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(audit)
 
 
+def load_training_report(metric):
+    return json.loads((audit.TRAINING_REPORTS / f"{metric}.report.json").read_text(encoding="utf-8"))
+
+
 class CalendarAuditTest(unittest.TestCase):
+    def test_workflow_copies_the_training_report_and_extracts_its_finding(self):
+        for metric in ("largest-contentful-paint", "total-blocking-time"):
+            with self.subTest(metric=metric), TemporaryDirectory() as temp:
+                with patch.dict(os.environ, {"RUNNER_TEMP": temp, "AUDIT_REPORT": metric}), \
+                        patch.object(sys, "argv", ["calendar_audit.py", "prepare"]):
+                    audit.main()
+
+                original = audit.TRAINING_REPORTS / f"{metric}.report.json"
+                copied = Path(temp) / "lighthouse/training.report.json"
+                self.assertEqual(copied.read_bytes(), original.read_bytes())
+                evidence = json.loads((Path(temp) / "calendar-lighthouse-evidence.json").read_text())
+                self.assertTrue(evidence["training"])
+                self.assertEqual(evidence["kind"], metric)
     def test_same_metric_matches_and_another_metric_creates_issue(self):
-        url = "https://calendar.example/"
-        report = audit.summarize(audit.training_report(url, "largest-contentful-paint"))
-        new_report = audit.summarize(audit.training_report(url, "total-blocking-time"))
+        report = audit.summarize(load_training_report("largest-contentful-paint"))
+        new_report = audit.summarize(load_training_report("total-blocking-time"))
         issue = {"number": 42, "html_url": "https://example/issues/42",
                  "body": audit.issue_marker(report)}
         with patch.object(audit.subprocess, "run") as api:
@@ -36,14 +55,14 @@ class CalendarAuditTest(unittest.TestCase):
 
     def test_runner_ports_do_not_change_the_issue_key(self):
         metric = "largest-contentful-paint"
-        first = audit.summarize(audit.training_report("http://localhost:5001/", metric))
-        second = audit.summarize(audit.training_report("http://localhost:5002/", metric))
+        first = audit.summarize({**load_training_report(metric), "requestedUrl": "http://localhost:5001/"})
+        second = audit.summarize({**load_training_report(metric), "requestedUrl": "http://localhost:5002/"})
         self.assertEqual(audit.issue_marker(first), audit.issue_marker(second))
 
     def test_threshold_and_missing_data(self):
         url = "https://calendar.example/"
         metric = "largest-contentful-paint"
-        raw = audit.training_report(url, metric)
+        raw = load_training_report(metric)
         self.assertEqual(audit.summarize(raw)["kind"], metric)
         raw["audits"][metric]["score"] = 0.5
         self.assertEqual(audit.summarize(raw)["kind"], "healthy")

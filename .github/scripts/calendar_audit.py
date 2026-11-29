@@ -2,6 +2,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+from shutil import copyfile
 import subprocess
 import sys
 from urllib.parse import urlsplit
@@ -13,18 +14,7 @@ METRICS = {
     "cumulative-layout-shift": "Cumulative Layout Shift",
 }
 SCORE_THRESHOLD = 0.5
-
-
-def training_report(url, metric):
-    raw_values = {"largest-contentful-paint": (6200, "millisecond", "6.2 s"),
-                  "total-blocking-time": (900, "millisecond", "900 ms")}
-    value, unit, display = raw_values[metric]
-    return {
-        "requestedUrl": url,
-        "calendarAuditTraining": True,
-        "audits": {metric: {"id": metric, "score": 0.2, "numericValue": value,
-                            "numericUnit": unit, "displayValue": display}},
-    }
+TRAINING_REPORTS = Path(__file__).resolve().parents[2] / "tests/HexletCalendar.Workflow.Tests/Fixtures/Lighthouse"
 
 
 def summarize(raw):
@@ -122,10 +112,14 @@ def main():
             manifest = json.loads((directory / "manifest.json").read_text(encoding="utf-8"))
             representative = next(entry for entry in manifest if entry["isRepresentativeRun"])
             raw_path = directory / Path(representative["jsonPath"]).name
-            raw = json.loads(raw_path.read_text(encoding="utf-8"))
         else:
-            raw = training_report("http://localhost/", fixture)
-            (directory / "training.report.json").write_text(json.dumps(raw, indent=2), encoding="utf-8")
+            if fixture not in METRICS:
+                raise ValueError(f"Unknown Lighthouse training report: {fixture}")
+            raw_path = directory / "training.report.json"
+            copyfile(TRAINING_REPORTS / f"{fixture}.report.json", raw_path)
+        raw = json.loads(raw_path.read_text(encoding="utf-8"))
+        if fixture != "live" and raw.get("calendarAuditTraining") is not True:
+            raise ValueError("Expected a labeled Lighthouse training report")
         source.write_text(json.dumps(summarize(raw), indent=2), encoding="utf-8")
         return
 

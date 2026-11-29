@@ -1,0 +1,13 @@
+{
+  "requestedUrl": "http://localhost/",
+  "calendarAuditTraining": true,
+  "audits": {
+    "total-blocking-time": {
+      "id": "total-blocking-time",
+      "score": 0.2,
+      "numericValue": 900,
+      "numericUnit": "millisecond",
+      "displayValue": "900 ms"
+    }
+  }
+}

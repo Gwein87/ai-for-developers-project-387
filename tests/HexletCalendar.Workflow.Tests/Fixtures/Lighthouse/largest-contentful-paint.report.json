@@ -1,0 +1,13 @@
+{
+  "requestedUrl": "http://localhost/",
+  "calendarAuditTraining": true,
+  "audits": {
+    "largest-contentful-paint": {
+      "id": "largest-contentful-paint",
+      "score": 0.2,
+      "numericValue": 6200,
+      "numericUnit": "millisecond",
+      "displayValue": "6.2 s"
+    }
+  }
+}
