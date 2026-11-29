@@ -18,7 +18,9 @@ class CalendarAuditTest(unittest.TestCase):
         report = audit.collect(url, True)
         verdict = {"summary": "Учебный ответ 503.", "action": "Проверить доступность.", "duplicate": None}
         with TemporaryDirectory() as temp, patch.dict(os.environ, {"GITHUB_STEP_SUMMARY": str(Path(temp) / "summary")}), patch.object(audit.subprocess, "run") as gh:
-            audit.publish(report, verdict, [], "https://example/run/1")
+            gh.return_value.stdout = "https://example/issues/42"
+            journal = {"number": 23, "body": "<!-- calendar-audit:live:bbc484c947439b74:journal -->"}
+            audit.publish(report, {**verdict, "duplicate": 23}, [journal], "https://example/run/1")
             body = gh.call_args.kwargs["input"]
             self.assertIn("Учебная находка", body)
             self.assertIn("https://example/run/1", body)

@@ -39,7 +39,11 @@ def publish(report, verdict, issues, run):
     key = kind if finding else "journal"
     marker = f"<!-- calendar-audit:{mode}:{target}:{key} -->"
     existing = next((i["number"] for i in issues if marker in i["body"]), None)
-    if finding and existing is None and verdict["duplicate"] in [i["number"] for i in issues]:
+    scope = f"<!-- calendar-audit:{mode}:{target}:"
+    candidate = next((i for i in issues if i["number"] == verdict["duplicate"]), None)
+    if (finding and existing is None and candidate
+            and scope in candidate["body"]
+            and f"{scope}journal -->" not in candidate["body"]):
         existing = verdict["duplicate"]
     prefix = "[Учебный аудит]" if report["training"] else "[Аудит]"
     title = f"{prefix} HexletCalendar /api/health — {kind if finding else 'журнал проверок'}"
