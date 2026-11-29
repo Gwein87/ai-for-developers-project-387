@@ -1,4 +1,5 @@
 name: Calendar PR review
+run-name: "Calendar review for PR #${{ github.event.pull_request.number }}"
 
 on:
   pull_request:
@@ -32,6 +33,44 @@ jobs:
       PR_NUMBER: ${{ github.event.pull_request.number }}
       HEAD_SHA: ${{ github.event.pull_request.head.sha }}
     steps:
+      - name: Check review attempt budget
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_BRANCH: ${{ github.event.pull_request.head.ref }}
+        run: |
+          gh api --method GET --paginate --slurp \
+            "repos/$GITHUB_REPOSITORY/actions/workflows/pr-review.yml/runs" \
+            -f event=pull_request -f branch="$HEAD_BRANCH" -F per_page=100 > review-runs.json
+          node -e '
+            const { readFileSync } = require("node:fs")
+            const { PR_NUMBER, HEAD_SHA, GITHUB_RUN_ID, GITHUB_RUN_ATTEMPT,
+              GITHUB_SERVER_URL, GITHUB_REPOSITORY, GITHUB_STEP_SUMMARY } = process.env
+            const limit = 5
+            const attempt = Number(GITHUB_RUN_ATTEMPT)
+            const pages = JSON.parse(readFileSync(0, "utf8"))
+            const runs = pages.flatMap(page => page.workflow_runs)
+            const matching = runs.filter(run => run.display_title === "Calendar review for PR #" + PR_NUMBER)
+            const current = matching.find(run => String(run.id) === GITHUB_RUN_ID)
+            if (!current || !Number.isSafeInteger(attempt) || attempt < 1 ||
+                pages.some(page => page.total_count > runs.length) ||
+                matching.some(run => !Number.isSafeInteger(run.run_attempt) || run.run_attempt < 1)) {
+              console.error("::error::Cannot verify the review attempt budget")
+              process.exit(1)
+            }
+            const used = [...new Map(matching.map(run => [run.id, run.run_attempt]))]
+              .reduce((total, [id, count]) => total + (String(id) === GITHUB_RUN_ID ? Math.max(count, attempt) : count), 0)
+            if (used > limit) {
+              const url = GITHUB_SERVER_URL + "/" + GITHUB_REPOSITORY + "/actions/runs/" + GITHUB_RUN_ID
+              const refusal = "Review attempt budget exhausted (" + used + "/" + limit + "). Head SHA: " + HEAD_SHA + ". Run: " + url
+              require("node:fs").appendFileSync(GITHUB_STEP_SUMMARY, refusal + "\n")
+              console.error("::error::" + refusal)
+              process.exit(1)
+            }
+            console.log("Review attempt budget: " + used + "/" + limit)
+          ' < review-runs.json
+
+
+
       - name: Check out review criteria
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
