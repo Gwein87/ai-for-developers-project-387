@@ -31,39 +31,48 @@
 указанный в нём SHA с `gh pr view <номер> --json headRefOid`. Если параллельный
 CI ещё выполнялся, проверьте его итог перед решением о слиянии.
 
-## Аудит доступности HexletCalendar
+## Аудит производительности HexletCalendar
 
-Воркфлоу Calendar audit проверяет `GET /api/health` опубликованного приложения.
-Ожидаются HTTP 200 и тело `Healthy`. Адрес можно задать переменной репозитория
-`APP_URL`. По умолчанию используется учебный экземпляр на Render.
+Воркфлоу **Calendar audit** выполняется ежедневно в 03:17 UTC (06:17 по Москве,
+08:17 по Екатеринбургу). Тайм-аут задания составляет 12 минут. Одновременно
+выполняется один аудит. Ручной запуск доступен в **Actions → Calendar audit →
+Run workflow** на ветке `main`.
 
-Расписание `17 3 * * *` задаёт ежедневный запуск в 03:17 UTC (06:17 по Москве,
-08:17 по Екатеринбургу). Тайм-аут задания составляет 12 минут. Аудиты выполняются
-по одному. Для ручного запуска выберите **Actions → Calendar audit → Run workflow**
-и ветку `main`. Параметр `report` принимает `live` для реальной проверки
-или `502`, `503`, `504` для учебного отчёта с указанным HTTP-кодом.
+Параметр `report=live` собирает production-версию фронтенда через `npm ci` и
+`npm run build`. Lighthouse CI поднимает статический сервер для этой сборки
+на `localhost` внутри GitHub runner и трижды измеряет производительность главной
+страницы. Настройки находятся в [`.github/lighthouserc.cjs`](.github/lighthouserc.cjs).
+[Гайд Lighthouse CI](https://github.com/GoogleChrome/lighthouse-ci/blob/main/docs/getting-started.md)
 
-Исходный JSON сохраняется в **Artifacts → calendar-health-report** на странице
-запуска. OpenCode получает отчёт и инструкцию, ищет совпадение в GitHub Issues
-и вызывает инструмент публикации для новой находки. Задача содержит описание,
-предлагаемое действие и ссылку на прогон. Для совпадения учитываются режим,
-адрес и тип находки, включая точный HTTP-код. Успешные проверки и случаи без
-HTTP-ответа сохраняются в журнале. Вывод агента и итог операции видны в сводке
-GitHub Actions. OpenCode использует `OPENCODE_API_KEY`, а инструменты GitHub
-используют токен задания с правом `issues: write`.
+HTML, JSON и манифест трёх замеров доступны на странице прогона в **Artifacts →
+calendar-lighthouse-report**. В `manifest.json` поле `isRepresentativeRun`
+отмечает замер, который Lighthouse CI выбрал для анализа. OpenCode получает
+значения LCP, TBT и CLS из этого замера. Если оценка метрики ниже 0,5, агент
+рассматривает метрику с самой низкой оценкой. Он ищет открытые и закрытые задачи
+по адресу, режиму и идентификатору метрики, а при новой находке создаёт issue.
+Вывод агента виден в сводке Actions. Для анализа используется
+`OPENCODE_API_KEY`, для публикации задач — токен задания с правом `issues: write`.
+
+Параметры `largest-contentful-paint` и `total-blocking-time` подставляют учебные
+JSON-отчёты с заранее заданными значениями LCP и TBT. Задачи по ним отмечаются
+как учебные.
 
 ### Результаты ручных запусков 29 ноября 2026 года
 
-- Опубликованное приложение вернуло HTTP 200 и `Healthy`. Находок нет. [Прогон](https://github.com/Gwein87/ai-for-developers-project-387/actions/runs/46284449762) · [Журнал #23](https://github.com/Gwein87/ai-for-developers-project-387/issues/23).
-- OpenCode создал учебный issue #25 по отчёту с HTTP 502. [Прогон](https://github.com/Gwein87/ai-for-developers-project-387/actions/runs/46289334855) · [Issue #25](https://github.com/Gwein87/ai-for-developers-project-387/issues/25).
-- При повторе того же отчёта HTTP 502 OpenCode нашёл #25. В сводке зафиксировано `duplicate`, второй задачи по HTTP 502 нет. [Повторный прогон](https://github.com/Gwein87/ai-for-developers-project-387/actions/runs/46289420287) · [Issue #25](https://github.com/Gwein87/ai-for-developers-project-387/issues/25).
-- Учебный HTTP 504 привёл к созданию отдельного issue #26 по тому же адресу. [Прогон](https://github.com/Gwein87/ai-for-developers-project-387/actions/runs/46290554148) · [Issue #26](https://github.com/Gwein87/ai-for-developers-project-387/issues/26).
+- Реальный замер production-сборки в GitHub Actions показал 100 из 100 за
+  производительность и LCP около 0,8 с. Все три отслеживаемые метрики прошли
+  порог. [Прогон](https://github.com/Gwein87/ai-for-developers-project-387/actions/runs/46293285374) · [HTML и JSON](https://github.com/Gwein87/ai-for-developers-project-387/actions/runs/46293285374/artifacts/15322863201) · [Журнал #30](https://github.com/Gwein87/ai-for-developers-project-387/issues/30).
+- Учебный LCP создал отдельную задачу. [Прогон](https://github.com/Gwein87/ai-for-developers-project-387/actions/runs/46293288313) · [Issue #31](https://github.com/Gwein87/ai-for-developers-project-387/issues/31).
+- Повтор того же LCP-отчёта вернул `duplicate` со ссылкой на #31.
+  [Повторный прогон](https://github.com/Gwein87/ai-for-developers-project-387/actions/runs/46293573372).
+- Учебный TBT создал отдельную задачу. [Прогон](https://github.com/Gwein87/ai-for-developers-project-387/actions/runs/46293576141) · [Issue #32](https://github.com/Gwein87/ai-for-developers-project-387/issues/32).
 
-В первой версии аудита OpenCode принял журнал реальной проверки за дубль
-учебного HTTP 503. После уточнения правил учебная задача появилась.
-В текущей версии OpenCode вызывает инструменты поиска и публикации напрямую,
-а совпадение проверяется по точному типу находки. Повтор HTTP 502 и отдельный
-прогон HTTP 504 подтвердили оба сценария. [Первая попытка](https://github.com/Gwein87/ai-for-developers-project-387/actions/runs/46284720315) · [Учебная задача #24](https://github.com/Gwein87/ai-for-developers-project-387/issues/24).
+Первый Lighthouse-замер опубликованного сайта завершился без метрик, потому
+что страница вернула HTTP 503. Перенос замера на production-сборку внутри
+GitHub Actions позволил получить отчёт о производительности конкретной
+ревизии. Повтор LCP подтвердил поиск совпадений, а отдельный прогон TBT
+подтвердил, что другая метрика создаёт новую задачу.
+[Первый Lighthouse-прогон](https://github.com/Gwein87/ai-for-developers-project-387/actions/runs/46292597680)
 
 ## OpenCode в GitHub Issues
 
