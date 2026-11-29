@@ -58,16 +58,26 @@ jobs:
           done
           test -s "$HOME/.agents/skills/ask-matt/SKILL.md"
 
+      - name: Install verified OpenCode CLI
+        shell: bash
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl -fsSL --retry 2 -o opencode-cli.tar.gz https://github.com/anomalyco/opencode/releases/download/v1.19.6/opencode-linux-x64.tar.gz
+          sha256sum --check <<< '47734e08968b30cc22a0bffb6d9feeed76ad4aa743213a12122040392d09a057  opencode-cli.tar.gz'
+          mkdir opencode-cli
+          tar -xzf opencode-cli.tar.gz -C opencode-cli
+
       - name: Run OpenCode
-        uses: anomalyco/opencode/github@77fc88c8ade8e5a620ebbe1197f3a572d29ae91a
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           OPENCODE_CONFIG_CONTENT: '{"model":"opencode-go/deepseek-v4.1-flash","small_model":"opencode-go/deepseek-v4.1-flash","enabled_providers":["opencode-go"],"provider":{"opencode-go":{"whitelist":["deepseek-v4.1-flash"]}},"permission":{"external_directory":{"/tmp/*":"allow"}}}'
           OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
-        with:
-          model: opencode-go/deepseek-v4.1-flash
-          mentions: /oc,/opencode
-          share: false
+          MODEL: opencode-go/deepseek-v4.1-flash
+          MENTIONS: /oc,/opencode
+          SHARE: 'false'
+          USE_GITHUB_TOKEN: 'false'
+        run: '"$RUNNER_TEMP/opencode-cli/opencode" github run'
 
   triage:
     if: >-
