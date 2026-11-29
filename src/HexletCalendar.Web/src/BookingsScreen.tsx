@@ -8,11 +8,24 @@ import { moscowCalendarDate, moscowDateLabel, moscowTime } from './moscowTime'
 
 type Bookings = components['schemas']['Bookings']
 type Booking = components['schemas']['Booking']
+type TypeFilter = { id: number, name: string } | 'all'
 
 function bookingState(booking: Booking, now: number) {
   if (Date.parse(booking.endAt) <= now) return 'Завершено'
   if (Date.parse(booking.startAt) <= now) return 'Идёт'
   return 'Предстоит'
+}
+
+function typeOptions(bookings: Booking[], filter: TypeFilter) {
+  const options: { id: number, name: string }[] = []
+  const seen = new Set<number>()
+  for (const booking of bookings) {
+    if (seen.has(booking.eventTypeId)) continue
+    seen.add(booking.eventTypeId)
+    options.push({ id: booking.eventTypeId, name: booking.eventTypeName })
+  }
+  if (filter !== 'all' && !seen.has(filter.id)) options.push(filter)
+  return options
 }
 
 export default function BookingsScreen() {
@@ -21,6 +34,7 @@ export default function BookingsScreen() {
   const [attempt, setAttempt] = useState(0)
   const [serverOffset, setServerOffset] = useState(0)
   const [now, setNow] = useState(0)
+  const [typeFilter, setTypeFilter] = useState<TypeFilter>('all')
 
   useEffect(() => {
     const controller = new AbortController()
@@ -58,10 +72,37 @@ export default function BookingsScreen() {
   </div>
   if (!bookings) return <p role="status">Загрузка бронирований…</p>
 
+  const options = typeOptions(bookings.items, typeFilter)
+  const visibleBookings = typeFilter === 'all'
+    ? bookings.items
+    : bookings.items.filter(booking => booking.eventTypeId === typeFilter.id)
+
   return <div className="space-y-6">
     <p>Московское время, UTC+3</p>
-    {bookings.items.length === 0 ? <p>Бронирований пока нет</p> : <ul aria-label="Бронирования" className="grid gap-4">
-      {bookings.items.map(booking => {
+    <div className="space-y-2">
+      <label htmlFor="booking-type-filter">Тип события</label>
+      <select
+        id="booking-type-filter"
+        className="w-full max-w-xs rounded-md border bg-background px-3 py-2"
+        value={typeFilter === 'all' ? 'all' : String(typeFilter.id)}
+        onChange={event => {
+          if (event.target.value === 'all') {
+            setTypeFilter('all')
+            return
+          }
+          const id = Number(event.target.value)
+          const option = options.find(item => item.id === id)
+          if (option) setTypeFilter(option)
+        }}
+      >
+        <option value="all">Все типы</option>
+        {options.map(option => <option key={option.id} value={String(option.id)}>{option.name}</option>)}
+      </select>
+    </div>
+    {visibleBookings.length === 0
+      ? <p>{typeFilter === 'all' ? 'Бронирований пока нет' : 'Бронирований этого типа нет'}</p>
+      : <ul aria-label="Бронирования" className="grid gap-4">
+      {visibleBookings.map(booking => {
         const state = bookingState(booking, now)
         const future = state === 'Предстоит'
         return <li key={booking.id} aria-label={future ? 'Предстоящее бронирование' : undefined}>

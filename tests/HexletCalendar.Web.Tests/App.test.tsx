@@ -267,6 +267,104 @@ it('updates booking states from server time and refreshes the history after Mosc
   expect(screen.getByText('Бронирований пока нет')).toBeInTheDocument()
 })
 
+it('filters owner bookings by a unique event type while preserving the original order', async () => {
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+    if (url === '/api/event-types') return new Response(JSON.stringify({ items: [] }))
+    return new Response(JSON.stringify({
+      timeZone: 'Europe/Moscow', serverNow: '2026-11-09T07:15:00Z', items: [
+        { id: 1, eventTypeId: 2, eventTypeName: 'Разбор', startAt: '2026-11-09T06:00:00Z', endAt: '2026-11-09T06:30:00Z', guestName: 'Иван', guestEmail: 'ivan@example.com' },
+        { id: 2, eventTypeId: 3, eventTypeName: 'Созвон', startAt: '2026-11-09T07:00:00Z', endAt: '2026-11-09T07:30:00Z', guestName: 'Анна', guestEmail: 'anna@example.com' },
+        { id: 3, eventTypeId: 2, eventTypeName: 'Разбор', startAt: '2026-11-09T08:00:00Z', endAt: '2026-11-09T08:30:00Z', guestName: 'Ли', guestEmail: 'li@example.com' },
+      ],
+    }))
+  }))
+  window.history.replaceState(null, '', '/admin')
+  render(<App />)
+  await screen.findByText('Создайте первый тип события')
+  fireEvent.click(screen.getByRole('tab', { name: 'Бронирования' }))
+
+  const filter = await screen.findByLabelText('Тип события')
+  expect(filter).toHaveValue('all')
+  expect(within(filter).getAllByRole('option').map(option => option.textContent)).toEqual(['Все типы', 'Разбор', 'Созвон'])
+  expect(within(screen.getByRole('list', { name: 'Бронирования' })).getAllByRole('heading').map(heading => heading.textContent)).toEqual(['Разбор', 'Созвон', 'Разбор'])
+  expect(screen.getByText('Завершено')).toBeInTheDocument()
+  expect(screen.getByText('Идёт')).toBeInTheDocument()
+  expect(screen.getByRole('listitem', { name: 'Предстоящее бронирование' })).toHaveTextContent('Предстоит')
+
+  fireEvent.change(filter, { target: { value: '2' } })
+  expect(within(screen.getByRole('list', { name: 'Бронирования' })).getAllByRole('heading').map(heading => heading.textContent)).toEqual(['Разбор', 'Разбор'])
+  expect(screen.queryByRole('heading', { name: 'Созвон' })).not.toBeInTheDocument()
+  expect(screen.getByText('Завершено')).toBeInTheDocument()
+  expect(screen.getByText('Предстоит')).toBeInTheDocument()
+
+  fireEvent.change(filter, { target: { value: '3' } })
+  expect(screen.getByRole('heading', { name: 'Созвон' })).toBeInTheDocument()
+  expect(screen.queryByRole('heading', { name: 'Разбор' })).not.toBeInTheDocument()
+  expect(screen.getByText('Идёт')).toBeInTheDocument()
+
+  fireEvent.change(filter, { target: { value: 'all' } })
+  expect(within(screen.getByRole('list', { name: 'Бронирования' })).getAllByRole('heading').map(heading => heading.textContent)).toEqual(['Разбор', 'Созвон', 'Разбор'])
+})
+
+it('keeps the selected booking type after midnight and explains an empty filtered result', async () => {
+  vi.useFakeTimers()
+  vi.setSystemTime(new Date('2026-11-09T06:59:59Z'))
+  const booking = { id: 2, eventTypeId: 3, eventTypeName: 'Созвон', startAt: '2026-11-09T07:00:00Z', endAt: '2026-11-09T07:30:00Z', guestName: 'Анна', guestEmail: 'anna@example.com' }
+  const removed = { id: 1, eventTypeId: 2, eventTypeName: 'Разбор', startAt: '2026-11-09T07:00:00Z', endAt: '2026-11-09T07:30:00Z', guestName: 'Иван', guestEmail: 'ivan@example.com' }
+  const fetchMock = vi.fn()
+    .mockResolvedValueOnce(new Response(JSON.stringify({ items: [] })))
+    .mockResolvedValueOnce(new Response(JSON.stringify({ timeZone: 'Europe/Moscow', serverNow: '2026-11-09T06:59:59Z', items: [removed, booking] })))
+    .mockResolvedValueOnce(new Response(JSON.stringify({ timeZone: 'Europe/Moscow', serverNow: '2026-11-09T21:00:01Z', items: [booking] })))
+  vi.stubGlobal('fetch', fetchMock)
+  window.history.replaceState(null, '', '/admin')
+  render(<App />)
+  await act(async () => { await Promise.resolve(); await Promise.resolve() })
+  fireEvent.click(screen.getByRole('tab', { name: 'Бронирования' }))
+  await act(async () => { await Promise.resolve(); await Promise.resolve() })
+
+  fireEvent.change(screen.getByLabelText('Тип события'), { target: { value: '2' } })
+  expect(screen.getByRole('heading', { name: 'Разбор' })).toBeInTheDocument()
+  expect(screen.queryByRole('heading', { name: 'Созвон' })).not.toBeInTheDocument()
+
+  vi.setSystemTime(new Date('2026-11-09T20:59:59Z'))
+  await act(async () => { vi.advanceTimersByTime(2_000); await Promise.resolve(); await Promise.resolve() })
+  await act(async () => { for (let index = 0; index < 10; index++) await Promise.resolve() })
+
+  expect(fetchMock).toHaveBeenCalledTimes(3)
+  const filter = screen.getByLabelText('Тип события')
+  expect(filter).toHaveValue('2')
+  expect(within(filter).getByRole('option', { name: 'Разбор' })).toBeInTheDocument()
+  expect(screen.getByText('Бронирований этого типа нет')).toBeInTheDocument()
+
+  fireEvent.change(filter, { target: { value: 'all' } })
+  expect(screen.getByRole('heading', { name: 'Созвон' })).toBeInTheDocument()
+})
+
+it('resets the booking type filter after leaving and reopening the bookings tab', async () => {
+  const body = {
+    timeZone: 'Europe/Moscow', serverNow: '2026-11-09T07:15:00Z', items: [
+      { id: 1, eventTypeId: 2, eventTypeName: 'Разбор', startAt: '2026-11-09T06:00:00Z', endAt: '2026-11-09T06:30:00Z', guestName: 'Иван', guestEmail: 'ivan@example.com' },
+      { id: 2, eventTypeId: 3, eventTypeName: 'Созвон', startAt: '2026-11-09T08:00:00Z', endAt: '2026-11-09T08:30:00Z', guestName: 'Анна', guestEmail: 'anna@example.com' },
+    ],
+  }
+  vi.stubGlobal('fetch', vi.fn((url: string) => Promise.resolve(new Response(JSON.stringify(
+    url === '/api/event-types' ? { items: [] } : body,
+  )))))
+  window.history.replaceState(null, '', '/admin')
+  render(<App />)
+  await screen.findByText('Создайте первый тип события')
+  fireEvent.click(screen.getByRole('tab', { name: 'Бронирования' }))
+  fireEvent.change(await screen.findByLabelText('Тип события'), { target: { value: '2' } })
+  expect(screen.queryByRole('heading', { name: 'Созвон' })).not.toBeInTheDocument()
+
+  fireEvent.click(screen.getByRole('tab', { name: 'Типы событий' }))
+  fireEvent.click(screen.getByRole('tab', { name: 'Бронирования' }))
+
+  const filter = await screen.findByLabelText('Тип события')
+  expect(filter).toHaveValue('all')
+  expect(within(screen.getByRole('list', { name: 'Бронирования' })).getAllByRole('heading').map(heading => heading.textContent)).toEqual(['Разбор', 'Созвон'])
+})
+
 it('distinguishes booking loading, empty, and retryable error states', async () => {
   vi.stubGlobal('fetch', vi.fn()
     .mockResolvedValueOnce(new Response(JSON.stringify({ items: [] })))
