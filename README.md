@@ -40,26 +40,30 @@ CI ещё выполнялся, проверьте его итог перед р
 Расписание `17 3 * * *` задаёт ежедневный запуск в 03:17 UTC (06:17 по Москве,
 08:17 по Екатеринбургу). Тайм-аут задания составляет 12 минут. Аудиты выполняются
 по одному. Для ручного запуска выберите **Actions → Calendar audit → Run workflow**
-и ветку `main`. Параметр `training` подставляет учебный отчёт с HTTP 503.
+и ветку `main`. Параметр `report` принимает `live` для реальной проверки
+или `502`, `503`, `504` для учебного отчёта с указанным HTTP-кодом.
 
 Исходный JSON сохраняется в **Artifacts → calendar-health-report** на странице
-запуска. Вывод OpenCode доступен в сводке GitHub Actions. Для анализа используется
-секрет `OPENCODE_API_KEY`. Шаг публикации использует токен GitHub Actions
-с правом `issues: write`. При новой находке он создаёт отдельный issue
-с предлагаемым действием и ссылкой на прогон. Успешные проверки и случаи без
-HTTP-ответа записываются в журнал проверок.
+запуска. OpenCode получает отчёт и инструкцию, ищет совпадение в GitHub Issues
+и вызывает инструмент публикации для новой находки. Задача содержит описание,
+предлагаемое действие и ссылку на прогон. Для совпадения учитываются режим,
+адрес и тип находки, включая точный HTTP-код. Успешные проверки и случаи без
+HTTP-ответа сохраняются в журнале. Вывод агента и итог операции видны в сводке
+GitHub Actions. OpenCode использует `OPENCODE_API_KEY`, а инструменты GitHub
+используют токен задания с правом `issues: write`.
 
 ### Результаты ручных запусков 29 ноября 2026 года
 
-- Опубликованное приложение вернуло HTTP 200 и `Healthy`. Находок нет. [Прогон](https://github.com/Gwein87/ai-for-developers-project-387/actions/runs/46284449762) · [журнал проверок #23](https://github.com/Gwein87/ai-for-developers-project-387/issues/23).
-- Учебный HTTP 503 привёл к созданию одного issue с пометкой «Учебный аудит». [Прогон](https://github.com/Gwein87/ai-for-developers-project-387/actions/runs/46285442141) · [учебный issue #24](https://github.com/Gwein87/ai-for-developers-project-387/issues/24).
-- При повторе того же учебного отчёта сводка указала на #24. В GitHub Issues осталась одна учебная задача по этой находке. [Повторный прогон](https://github.com/Gwein87/ai-for-developers-project-387/actions/runs/46285488870).
+- Опубликованное приложение вернуло HTTP 200 и `Healthy`. Находок нет. [Прогон](https://github.com/Gwein87/ai-for-developers-project-387/actions/runs/46284449762) · [Журнал #23](https://github.com/Gwein87/ai-for-developers-project-387/issues/23).
+- OpenCode создал учебный issue #25 по отчёту с HTTP 502. [Прогон](https://github.com/Gwein87/ai-for-developers-project-387/actions/runs/46289334855) · [Issue #25](https://github.com/Gwein87/ai-for-developers-project-387/issues/25).
+- При повторе того же отчёта HTTP 502 OpenCode нашёл #25. В сводке зафиксировано `duplicate`, второй задачи по HTTP 502 нет. [Повторный прогон](https://github.com/Gwein87/ai-for-developers-project-387/actions/runs/46289420287) · [Issue #25](https://github.com/Gwein87/ai-for-developers-project-387/issues/25).
+- Учебный HTTP 504 привёл к созданию отдельного issue #26 по тому же адресу. [Прогон](https://github.com/Gwein87/ai-for-developers-project-387/actions/runs/46290554148) · [Issue #26](https://github.com/Gwein87/ai-for-developers-project-387/issues/26).
 
-При первой проверке OpenCode посчитал журнал реального аудита дублем учебной
-находки. Уточнили инструкцию агенту и добавили проверку адреса, режима и вида
-записи перед принятием предложенного совпадения. Для повторов одного и того
-же отчёта используется постоянный идентификатор находки. Создание issue и
-пропуск дубликата подтвердили двумя ручными запусками.
+В первой версии аудита OpenCode принял журнал реальной проверки за дубль
+учебного HTTP 503. После уточнения правил учебная задача появилась.
+В текущей версии OpenCode вызывает инструменты поиска и публикации напрямую,
+а совпадение проверяется по точному типу находки. Повтор HTTP 502 и отдельный
+прогон HTTP 504 подтвердили оба сценария. [Первая попытка](https://github.com/Gwein87/ai-for-developers-project-387/actions/runs/46284720315) · [Учебная задача #24](https://github.com/Gwein87/ai-for-developers-project-387/issues/24).
 
 ## OpenCode в GitHub Issues
 
