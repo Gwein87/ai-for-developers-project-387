@@ -4,31 +4,55 @@ import os
 from pathlib import Path
 import subprocess
 import sys
-from urllib.error import HTTPError, URLError
-from urllib.request import urlopen
 
 
-def collect(url, training_status):
-    report = {"application": "HexletCalendar", "url": url, "training": training_status is not None}
-    if training_status is not None:
-        return {**report, "status": training_status, "healthy_body": False}
-    try:
-        with urlopen(url, timeout=90) as response:
-            return {**report, "status": response.status,
-                    "healthy_body": response.read(8) == b"Healthy"}
-    except HTTPError as error:
-        return {**report, "status": error.code, "healthy_body": False}
-    except (URLError, OSError) as error:
-        return {**report, "status": None, "error": str(error)}
+METRICS = {
+    "largest-contentful-paint": "Largest Contentful Paint",
+    "total-blocking-time": "Total Blocking Time",
+    "cumulative-layout-shift": "Cumulative Layout Shift",
+}
+SCORE_THRESHOLD = 0.5
+
+
+def training_report(url, metric):
+    raw_values = {"largest-contentful-paint": (6200, "millisecond", "6.2 s"),
+                  "total-blocking-time": (900, "millisecond", "900 ms")}
+    value, unit, display = raw_values[metric]
+    return {
+        "requestedUrl": url,
+        "calendarAuditTraining": True,
+        "audits": {metric: {"id": metric, "score": 0.2, "numericValue": value,
+                            "numericUnit": unit, "displayValue": display}},
+    }
+
+
+def summarize(raw):
+    report = {"application": "HexletCalendar", "url": raw["requestedUrl"],
+              "training": raw.get("calendarAuditTraining", False)}
+    if raw.get("runtimeError"):
+        return {**report, "kind": "no-data", "error": raw["runtimeError"]["code"]}
+
+    audits = raw.get("audits", {})
+    metrics = [
+        {"id": key, "title": title, "score": audits[key]["score"],
+         "value": audits[key].get("numericValue"), "unit": audits[key].get("numericUnit"),
+         "display_value": audits[key].get("displayValue")}
+        for key, title in METRICS.items()
+        if isinstance(audits.get(key, {}).get("score"), (int, float))
+    ]
+    if not metrics:
+        return {**report, "kind": "no-data", "error": "NO_PERFORMANCE_METRICS"}
+
+    findings = [metric for metric in metrics if metric["score"] < SCORE_THRESHOLD]
+    finding = min(findings, key=lambda metric: (metric["score"], metric["id"]), default=None)
+    performance = raw.get("categories", {}).get("performance", {}).get("score")
+    return {**report, "kind": finding["id"] if finding else "healthy",
+            "performance_score": performance, "threshold": SCORE_THRESHOLD,
+            "metrics": metrics, "finding": finding}
 
 
 def classify(report):
-    status = report["status"]
-    if status is None:
-        return "no-data"
-    if status != 200:
-        return f"http-{status}"
-    return "healthy" if report["healthy_body"] else "unexpected-body"
+    return report["kind"]
 
 
 def issue_marker(report):
@@ -36,7 +60,7 @@ def issue_marker(report):
     mode = "training" if report["training"] else "live"
     target = hashlib.sha256(report["url"].encode()).hexdigest()[:16]
     key = "journal" if kind in ("healthy", "no-data") else kind
-    return f"<!-- calendar-audit:{mode}:{target}:{key} -->"
+    return f"<!-- calendar-lighthouse:{mode}:{target}:{key} -->"
 
 
 def gh(*args, repository, body=None):
@@ -68,12 +92,12 @@ def publish(report, repository, run_url, existing, summary, action):
         return {"decision": "duplicate", "url": existing["url"]}
 
     prefix = "[Учебный аудит]" if report["training"] else "[Аудит]"
-    title = f"{prefix} HexletCalendar /api/health — {'журнал проверок' if journal else kind}"
+    title = f"{prefix} HexletCalendar Lighthouse — {'журнал проверок' if journal else kind}"
     body = f"{issue_marker(report)}\n\n"
     if report["training"]:
-        body += f"Учебная находка. Ответ {report['status']} смоделирован для проверки автоматизации.\n\n"
+        body += f"Учебная находка. Значение метрики смоделировано для проверки автоматизации.\n\n"
     body += (f"{report['url']} · {kind}\n\n{summary}\n\n{action}\n\n"
-             f"[Прогон и отчёт calendar-health-report]({run_url})")
+             f"[Прогон и отчёт calendar-lighthouse-report]({run_url})")
 
     if existing:
         gh("issue", "edit", str(existing["number"]), "--body-file", "-", repository=repository, body=body)
@@ -85,13 +109,21 @@ def publish(report, repository, run_url, existing, summary, action):
 
 def main():
     temp = Path(os.environ["RUNNER_TEMP"])
-    source = temp / "calendar-health-report.json"
+    source = temp / "calendar-lighthouse-evidence.json"
     command = sys.argv[1]
-    if command == "collect":
-        url = os.environ["APP_URL"].rstrip("/") + "/api/health"
-        training = os.environ["TRAINING_STATUS"]
-        report = collect(url, None if training == "live" else int(training))
-        source.write_text(json.dumps(report, indent=2), encoding="utf-8")
+    if command == "prepare":
+        url = os.environ["APP_URL"]
+        fixture = os.environ["AUDIT_REPORT"]
+        directory = temp / "lighthouse"
+        if fixture == "live":
+            raw_path = directory / "calendar.report.json"
+            raw = json.loads(raw_path.read_text(encoding="utf-8")) if raw_path.is_file() else {
+                "requestedUrl": url, "runtimeError": {"code": "NO_LIGHTHOUSE_REPORT"}
+            }
+        else:
+            raw = training_report(url, fixture)
+            (directory / "training.report.json").write_text(json.dumps(raw, indent=2), encoding="utf-8")
+        source.write_text(json.dumps(summarize(raw), indent=2), encoding="utf-8")
         return
 
     report = json.loads(source.read_text(encoding="utf-8"))
