@@ -295,6 +295,11 @@ it('filters owner bookings by a unique event type while preserving the original 
 
   fireEvent.change(filter, { target: { value: '2' } })
   expect(within(screen.getByRole('list', { name: 'Бронирования' })).getAllByRole('heading').map(heading => heading.textContent)).toEqual(['Разбор', 'Разбор'])
+  const filteredBookings = within(screen.getByRole('list', { name: 'Бронирования' })).getAllByRole('listitem')
+  expect(filteredBookings.map(item => item.textContent)).toEqual([
+    expect.stringContaining('Иван'),
+    expect.stringContaining('Ли'),
+  ])
   expect(screen.queryByRole('heading', { name: 'Созвон' })).not.toBeInTheDocument()
   expect(screen.getByText('Завершено')).toBeInTheDocument()
   expect(screen.getByText('Предстоит')).toBeInTheDocument()
