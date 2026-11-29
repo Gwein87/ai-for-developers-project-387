@@ -10,9 +10,7 @@ on:
         type: boolean
         default: false
 
-permissions:
-  contents: read
-  issues: write
+permissions: {}
 
 concurrency:
   group: calendar-health-audit
@@ -20,6 +18,9 @@ concurrency:
 
 jobs:
   audit:
+    permissions:
+      contents: read
+      issues: write
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -42,6 +43,7 @@ jobs:
           if-no-files-found: error
 
       - name: List existing issues
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
