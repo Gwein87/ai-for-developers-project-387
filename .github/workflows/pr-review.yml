@@ -116,14 +116,19 @@ jobs:
             exit 1
           fi
 
-          if ! jq -er '
-            select(.info.role == "assistant") |
-            [.parts[] | select(.type == "text") | .text] |
-            join("\n") |
-            capture("(?<review>[\\s\\S]+)\\r?\\nREVIEW_COMPLETE[ \\t\\r\\n]*\\z").review |
-            sub("[ \\t\\r\\n]+\\z"; "") |
-            select(test("\\S"))
-          ' review-response.json > review.md; then
+          if ! node -e '
+            const { readFileSync } = require("node:fs")
+            const response = JSON.parse(readFileSync(0, "utf8"))
+            const text = response.parts.filter(part => part.type === "text")
+              .map(part => part.text).join("\n").trimEnd()
+            const marker = "\nREVIEW_COMPLETE"
+            const review = text.endsWith(marker) ? text.slice(0, -marker.length).trimEnd() : ""
+            if (response.info.role !== "assistant" || response.info.error || !review.trim()) {
+              process.exitCode = 1
+            } else {
+              console.log(review)
+            }
+          ' < review-response.json > review.md; then
             echo '::error::OpenCode review is empty or incomplete. Expected REVIEW_COMPLETE on the final line.'
             exit 1
           fi
