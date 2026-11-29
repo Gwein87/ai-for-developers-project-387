@@ -10,9 +10,9 @@
 При открытии, повторном открытии, обновлении ветки или переводе PR из черновика
 в готовый к проверке запускается [Calendar PR review](.github/workflows/pr-review.yml).
 Для веток этого репозитория допускаются PR владельца, участника организации,
-соавтора и приложения OpenCode. Для подключения задайте секрет Actions
-`OPENCODE_API_KEY`. Workflow использует модель `opencode/deepseek-v4.1-flash-free`
-и проверяет контрольную сумму CLI.
+соавтора и приложения OpenCode. Для подключения сохраните ключ пространства с активной подпиской OpenCode Go в секрете Actions
+`OPENCODE_API_KEY`. Workflow использует модель `opencode-go/deepseek-v4.1-flash`
+и проверяет контрольную сумму CLI. Для DeepSeek разрешите регион Global в разделе Privacy пространства.
 
 Заполните раздел источников в шаблоне PR. Укажите ссылки на Issues этого
 репозитория или номера вида `#16`, включая ссылку на комментарий согласования.
@@ -64,11 +64,11 @@ OpenCode отвечает в той же задаче, а при запросе 
 навыки Мэтта из каталогов `engineering` и `productivity` закреплённой ревизии.
 
 Для подключения выберите этот репозиторий в [OpenCode GitHub App](https://github.com/apps/opencode-agent)
-и сохраните ключ своего пространства в секрете Actions `OPENCODE_API_KEY`.
+и сохраните ключ пространства с активной подпиской OpenCode Go в секрете Actions `OPENCODE_API_KEY`.
 Модель задаётся полем `model` в [.github/workflows/opencode.yml](.github/workflows/opencode.yml).
-Сейчас в обоих заданиях указана `opencode/deepseek-v4.1-flash-free`. После смены модели в основной ветке
+Сейчас в обоих заданиях указана `opencode-go/deepseek-v4.1-flash`. После смены модели в основной ветке
 следующий вызов использует новое значение. При смене провайдера обновите также
-имя и значение секрета. [Инструкция Hexlet по ключам и моделям](https://help.hexlet.io/ai/opencode).
+имя и значение секрета. [Документация OpenCode Go](https://opencode.ai/docs/console/go/).
 Проверенный разбор настройки с успешным [прогоном Actions](https://github.com/Gwein87/ai-for-developers-project-387/actions/runs/45823872047) сохранён в [ответе на задачу](https://github.com/Gwein87/ai-for-developers-project-387/issues/4#issuecomment-7192606490).
 
 ## Сценарий работы
