@@ -71,6 +71,11 @@ jobs:
 
 
 
+      - name: Stop the demonstration before OpenCode
+        run: |
+          echo 'Demonstration only. The budget admitted this attempt, and no model will be called.'
+          exit 1
+
       - name: Check out review criteria
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
