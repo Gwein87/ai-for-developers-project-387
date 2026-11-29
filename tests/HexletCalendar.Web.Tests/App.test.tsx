@@ -268,7 +268,7 @@ it('updates booking states from server time and refreshes the history after Mosc
 })
 
 it('filters owner bookings by a unique event type while preserving the original order', async () => {
-  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+  const fetchMock = vi.fn(async (url: string) => {
     if (url === '/api/event-types') return new Response(JSON.stringify({ items: [] }))
     return new Response(JSON.stringify({
       timeZone: 'Europe/Moscow', serverNow: '2026-11-09T07:15:00Z', items: [
@@ -277,13 +277,15 @@ it('filters owner bookings by a unique event type while preserving the original 
         { id: 3, eventTypeId: 2, eventTypeName: 'Разбор', startAt: '2026-11-09T08:00:00Z', endAt: '2026-11-09T08:30:00Z', guestName: 'Ли', guestEmail: 'li@example.com' },
       ],
     }))
-  }))
+  })
+  vi.stubGlobal('fetch', fetchMock)
   window.history.replaceState(null, '', '/admin')
   render(<App />)
   await screen.findByText('Создайте первый тип события')
   fireEvent.click(screen.getByRole('tab', { name: 'Бронирования' }))
 
   const filter = await screen.findByLabelText('Тип события')
+  const fetchCallsAfterLoad = fetchMock.mock.calls.length
   expect(filter).toHaveValue('all')
   expect(within(filter).getAllByRole('option').map(option => option.textContent)).toEqual(['Все типы', 'Разбор', 'Созвон'])
   expect(within(screen.getByRole('list', { name: 'Бронирования' })).getAllByRole('heading').map(heading => heading.textContent)).toEqual(['Разбор', 'Созвон', 'Разбор'])
@@ -304,6 +306,7 @@ it('filters owner bookings by a unique event type while preserving the original 
 
   fireEvent.change(filter, { target: { value: 'all' } })
   expect(within(screen.getByRole('list', { name: 'Бронирования' })).getAllByRole('heading').map(heading => heading.textContent)).toEqual(['Разбор', 'Созвон', 'Разбор'])
+  expect(fetchMock).toHaveBeenCalledTimes(fetchCallsAfterLoad)
 })
 
 it('keeps the selected booking type after midnight and explains an empty filtered result', async () => {
