@@ -11,6 +11,10 @@ on:
   pull_request_review_comment:
     types: [created]
 
+concurrency:
+  group: opencode-event-${{ github.event_name }}-${{ github.event.comment.id || github.event.issue.number }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
