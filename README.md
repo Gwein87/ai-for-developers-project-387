@@ -38,10 +38,12 @@ CI ещё выполнялся, проверьте его итог перед р
 выполняется один аудит. Ручной запуск доступен в **Actions → Calendar audit →
 Run workflow** на ветке `main`.
 
-Параметр `report=live` собирает production-версию фронтенда через `npm ci` и
-`npm run build`. Lighthouse CI поднимает статический сервер для этой сборки
-на `localhost` внутри GitHub runner и трижды измеряет производительность главной
-страницы. Настройки находятся в [`.github/lighthouserc.cjs`](.github/lighthouserc.cjs).
+В режиме `report=live` Lighthouse CI запускается в GitHub Actions и трижды
+измеряет главную страницу развёрнутого HexletCalendar. Адрес задаёт переменная
+репозитория `APP_URL` в **Settings → Secrets and variables → Actions → Variables**.
+Сейчас она указывает на <https://hexlet-calendar-386.onrender.com/>. Перед
+замерами воркфлоу запрашивает страницу и повторяет запрос при временной
+ошибке Render. Настройки находятся в [`.github/lighthouserc.cjs`](.github/lighthouserc.cjs).
 [Гайд Lighthouse CI](https://github.com/GoogleChrome/lighthouse-ci/blob/main/docs/getting-started.md)
 
 HTML, JSON и манифест трёх замеров доступны на странице прогона в **Artifacts →
@@ -62,19 +64,19 @@ JSON из репозитория и сохраняет его в артефак�
 
 ### Результаты ручных запусков 29 ноября 2026 года
 
-- Реальный замер production-сборки в GitHub Actions показал 100 из 100 за
-  производительность и LCP около 0,8 с. Все три отслеживаемые метрики прошли
-  порог. [Прогон](https://github.com/Gwein87/ai-for-developers-project-387/actions/runs/46293285374) · [HTML и JSON](https://github.com/Gwein87/ai-for-developers-project-387/actions/runs/46293285374/artifacts/15322863201) · [Журнал #30](https://github.com/Gwein87/ai-for-developers-project-387/issues/30).
+- Реальный замер развёрнутой страницы на Render показал 100 из 100 за
+  производительность, LCP около 0,88 с, TBT 2,5 мс и CLS 0. Все три метрики
+  прошли порог. [Прогон](https://github.com/Gwein87/ai-for-developers-project-387/actions/runs/46295215370) · [HTML и JSON](https://github.com/Gwein87/ai-for-developers-project-387/actions/runs/46295215370/artifacts/15323576580) · [Журнал #27](https://github.com/Gwein87/ai-for-developers-project-387/issues/27).
 - Учебный LCP создал отдельную задачу. [Прогон](https://github.com/Gwein87/ai-for-developers-project-387/actions/runs/46293288313) · [Issue #31](https://github.com/Gwein87/ai-for-developers-project-387/issues/31).
 - Повтор того же LCP-отчёта вернул `duplicate` со ссылкой на #31.
   [Повторный прогон](https://github.com/Gwein87/ai-for-developers-project-387/actions/runs/46293573372).
 - Учебный TBT создал отдельную задачу. [Прогон](https://github.com/Gwein87/ai-for-developers-project-387/actions/runs/46293576141) · [Issue #32](https://github.com/Gwein87/ai-for-developers-project-387/issues/32).
 
-Первый Lighthouse-замер опубликованного сайта завершился без метрик, потому
-что страница вернула HTTP 503. Перенос замера на production-сборку внутри
-GitHub Actions позволил получить отчёт о производительности конкретной
-ревизии. Повтор LCP подтвердил поиск совпадений, а отдельный прогон TBT
-подтвердил, что другая метрика создаёт новую задачу.
+Первый замер опубликованного сайта завершился без метрик после HTTP 503.
+Для проверки развёрнутой страницы добавили предварительный запрос с повторами.
+В проверенном прогоне Lighthouse CI получил метрики страницы на Render.
+Повтор LCP подтвердил поиск совпадений, а отдельный прогон TBT подтвердил,
+что другая метрика создаёт новую задачу.
 [Первый Lighthouse-прогон](https://github.com/Gwein87/ai-for-developers-project-387/actions/runs/46292597680)
 
 ## OpenCode в GitHub Issues
