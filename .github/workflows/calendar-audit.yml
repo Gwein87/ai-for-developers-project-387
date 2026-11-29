@@ -36,32 +36,35 @@ jobs:
         run: python3 tests/HexletCalendar.Workflow.Tests/test_calendar_audit.py
 
       - name: Set up Node.js
-        if: inputs.report == 'live' || github.event_name == 'schedule'
+        if: (inputs.report || 'live') == 'live'
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
-          package-manager-cache: false
+          cache: npm
 
-      - name: Collect Lighthouse report
-        id: collect
+      - name: Build calendar frontend
+        if: (inputs.report || 'live') == 'live'
+        run: |
+          npm ci
+          npm run build
+
+      - name: Collect Lighthouse CI reports
+        if: (inputs.report || 'live') == 'live'
         shell: bash
+        working-directory: ${{ runner.temp }}
         env:
-          APP_URL: ${{ vars.APP_URL || 'https://hexlet-calendar-386.onrender.com' }}
-          AUDIT_REPORT: ${{ inputs.report || 'live' }}
           CHROME_PATH: /usr/bin/google-chrome
         run: |
-          mkdir -p "$RUNNER_TEMP/lighthouse"
-          lighthouse_status=0
-          if [[ "$AUDIT_REPORT" == live ]]; then
-            npx --yes lighthouse@13.0.1 "$APP_URL" \
-              --only-categories=performance \
-              --chrome-flags="--headless --no-sandbox" \
-              --output=json --output=html \
-              --output-path="$RUNNER_TEMP/lighthouse/calendar" \
-              > "$RUNNER_TEMP/lighthouse/collection.log" 2>&1 || lighthouse_status=$?
-          fi
-          echo "Lighthouse exit status: $lighthouse_status"
-          python3 .github/scripts/calendar_audit.py prepare
+          mkdir -p lighthouse
+          config="$GITHUB_WORKSPACE/.github/lighthouserc.cjs"
+          npm exec --yes --package=@lhci/cli@0.16.0 -- lhci collect --config="$config" 2>&1 |
+            tee lighthouse/collection.log
+          npm exec --yes --package=@lhci/cli@0.16.0 -- lhci upload --config="$config"
+
+      - name: Prepare Lighthouse evidence
+        env:
+          AUDIT_REPORT: ${{ inputs.report || 'live' }}
+        run: python3 .github/scripts/calendar_audit.py prepare
 
       - name: Save Lighthouse reports
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

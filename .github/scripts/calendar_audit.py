@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+from urllib.parse import urlsplit
 
 
 METRICS = {
@@ -58,7 +59,9 @@ def classify(report):
 def issue_marker(report):
     kind = classify(report)
     mode = "training" if report["training"] else "live"
-    target = hashlib.sha256(report["url"].encode()).hexdigest()[:16]
+    url = urlsplit(report["url"])
+    target_url = f"http://localhost{url.path}" if url.hostname == "localhost" else report["url"]
+    target = hashlib.sha256(target_url.encode()).hexdigest()[:16]
     key = "journal" if kind in ("healthy", "no-data") else kind
     return f"<!-- calendar-lighthouse:{mode}:{target}:{key} -->"
 
@@ -112,16 +115,16 @@ def main():
     source = temp / "calendar-lighthouse-evidence.json"
     command = sys.argv[1]
     if command == "prepare":
-        url = os.environ["APP_URL"]
         fixture = os.environ["AUDIT_REPORT"]
         directory = temp / "lighthouse"
+        directory.mkdir(exist_ok=True)
         if fixture == "live":
-            raw_path = directory / "calendar.report.json"
-            raw = json.loads(raw_path.read_text(encoding="utf-8")) if raw_path.is_file() else {
-                "requestedUrl": url, "runtimeError": {"code": "NO_LIGHTHOUSE_REPORT"}
-            }
+            manifest = json.loads((directory / "manifest.json").read_text(encoding="utf-8"))
+            representative = next(entry for entry in manifest if entry["isRepresentativeRun"])
+            raw_path = directory / Path(representative["jsonPath"]).name
+            raw = json.loads(raw_path.read_text(encoding="utf-8"))
         else:
-            raw = training_report(url, fixture)
+            raw = training_report("http://localhost/", fixture)
             (directory / "training.report.json").write_text(json.dumps(raw, indent=2), encoding="utf-8")
         source.write_text(json.dumps(summarize(raw), indent=2), encoding="utf-8")
         return

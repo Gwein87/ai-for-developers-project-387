@@ -34,6 +34,12 @@ class CalendarAuditTest(unittest.TestCase):
             self.assertIn("Учебная находка", gh.call_args.kwargs["body"])
             self.assertIn(run, gh.call_args.kwargs["body"])
 
+    def test_runner_ports_do_not_change_the_issue_key(self):
+        metric = "largest-contentful-paint"
+        first = audit.summarize(audit.training_report("http://localhost:5001/", metric))
+        second = audit.summarize(audit.training_report("http://localhost:5002/", metric))
+        self.assertEqual(audit.issue_marker(first), audit.issue_marker(second))
+
     def test_threshold_and_missing_data(self):
         url = "https://calendar.example/"
         metric = "largest-contentful-paint"
