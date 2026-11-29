@@ -62,11 +62,10 @@ jobs:
         uses: anomalyco/opencode/github@77fc88c8ade8e5a620ebbe1197f3a572d29ae91a
         env:
           GH_TOKEN: ${{ github.token }}
-          OPENCODE_CONFIG_CONTENT: '{"model":"github-copilot/claude-sonnet-4.6","small_model":"github-copilot/claude-sonnet-4.6","enabled_providers":["github-copilot"],"provider":{"github-copilot":{"whitelist":["claude-sonnet-4.6"]}},"permission":{"external_directory":{"/tmp/*":"allow"}}}'
-          OPENCODE_AUTH_CONTENT: >-
-            ${{ format('{{"github-copilot":{{"type":"oauth","access":{0},"refresh":{0},"expires":0}}}}', toJSON(secrets.COPILOT_TOKEN)) }}
+          OPENCODE_CONFIG_CONTENT: '{"model":"opencode/deepseek-v4.1-flash-free","small_model":"opencode/deepseek-v4.1-flash-free","enabled_providers":["opencode"],"provider":{"opencode":{"whitelist":["deepseek-v4.1-flash-free"]}},"permission":{"external_directory":{"/tmp/*":"allow"}}}'
+          OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
         with:
-          model: github-copilot/claude-sonnet-4.6
+          model: opencode/deepseek-v4.1-flash-free
           mentions: /oc,/opencode
           share: false
 
@@ -102,11 +101,10 @@ jobs:
         uses: anomalyco/opencode/github@77fc88c8ade8e5a620ebbe1197f3a572d29ae91a
         env:
           GITHUB_TOKEN: ${{ github.token }}
-          OPENCODE_AUTH_CONTENT: >-
-            ${{ format('{{"github-copilot":{{"type":"oauth","access":{0},"refresh":{0},"expires":0}}}}', toJSON(secrets.COPILOT_TOKEN)) }}
-          OPENCODE_CONFIG_CONTENT: '{"model":"github-copilot/claude-sonnet-4.6","small_model":"github-copilot/claude-sonnet-4.6","enabled_providers":["github-copilot"],"provider":{"github-copilot":{"whitelist":["claude-sonnet-4.6"]}},"permission":{"*":"deny","read":"allow","glob":"allow","grep":"allow","external_directory":"deny"}}'
+          OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
+          OPENCODE_CONFIG_CONTENT: '{"model":"opencode/deepseek-v4.1-flash-free","small_model":"opencode/deepseek-v4.1-flash-free","enabled_providers":["opencode"],"provider":{"opencode":{"whitelist":["deepseek-v4.1-flash-free"]}},"permission":{"*":"deny","read":"allow","glob":"allow","grep":"allow","external_directory":"deny"}}'
         with:
-          model: github-copilot/claude-sonnet-4.6
+          model: opencode/deepseek-v4.1-flash-free
           use_github_token: true
           share: false
           prompt: >-
