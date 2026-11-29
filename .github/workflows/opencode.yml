@@ -62,10 +62,10 @@ jobs:
         uses: anomalyco/opencode/github@77fc88c8ade8e5a620ebbe1197f3a572d29ae91a
         env:
           GH_TOKEN: ${{ github.token }}
-          OPENCODE_CONFIG_CONTENT: '{"permission":{"external_directory":{"/tmp/*":"allow"}}}'
+          OPENCODE_CONFIG_CONTENT: '{"model":"opencode-go/deepseek-v4.1-flash","small_model":"opencode-go/deepseek-v4.1-flash","enabled_providers":["opencode-go"],"provider":{"opencode-go":{"whitelist":["deepseek-v4.1-flash"]}},"permission":{"external_directory":{"/tmp/*":"allow"}}}'
           OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
         with:
-          model: opencode/deepseek-v4.1-flash-free
+          model: opencode-go/deepseek-v4.1-flash
           mentions: /oc,/opencode
           share: false
 
@@ -102,9 +102,9 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
           OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
-          OPENCODE_CONFIG_CONTENT: '{"permission":{"*":"deny","read":"allow","glob":"allow","grep":"allow","external_directory":"deny"}}'
+          OPENCODE_CONFIG_CONTENT: '{"model":"opencode-go/deepseek-v4.1-flash","small_model":"opencode-go/deepseek-v4.1-flash","enabled_providers":["opencode-go"],"provider":{"opencode-go":{"whitelist":["deepseek-v4.1-flash"]}},"permission":{"*":"deny","read":"allow","glob":"allow","grep":"allow","external_directory":"deny"}}'
         with:
-          model: opencode/deepseek-v4.1-flash-free
+          model: opencode-go/deepseek-v4.1-flash
           use_github_token: true
           share: false
           prompt: >-
